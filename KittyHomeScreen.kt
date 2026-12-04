@@ -1,0 +1,630 @@
+package com.movtery.zalithlauncher.ui.kitty
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.sp
+
+/* ----------------------------- Model ----------------------------- */
+
+data class KittyInstance(val name: String, val version: String)
+
+enum class KittyFolder { Root, Mods, ResourcePacks }
+
+enum class KittyTab(val icon: ImageVector, val label: String) {
+    Home(Icons.Filled.Home, "Trang chủ"),
+    Instances(Icons.Filled.Menu, "Instance"),
+    Account(Icons.Filled.Person, "Tài khoản"),
+    Download(Icons.Filled.Add, "Tải về"),
+    Logs(Icons.Filled.Info, "Nhật ký"),
+    Console(Icons.Filled.List, "Console"),
+    Settings(Icons.Filled.Settings, "Cài đặt"),
+}
+
+data class KittyHomeState(
+    val appVersion: String = "v5.0.0",
+    val serverTag: String = "SUPER HARD SMP",
+    val serverIp: String = "kittydy0.online",
+    val serverOnline: Boolean = true,
+    val accountTypes: List<String> = listOf("Offline", "Microsoft"),
+    val accountType: String = "Offline",
+    val username: String = "",
+    val instances: List<KittyInstance> = emptyList(),
+    val selectedInstance: KittyInstance? = null,
+    val isLaunching: Boolean = false,
+    /** null = chưa có tiến trình. 0f..1f = đang tải/chuẩn bị. */
+    val progress: Float? = null,
+    val status: String = "Sẵn sàng",
+)
+
+/* ----------------------------- Màn hình ----------------------------- */
+
+/**
+ * Màn hình Home theo thiết kế KittyDy0 Launcher bản desktop.
+ * Dành cho màn hình ngang và chế độ edge-to-edge (nền phủ kín cửa sổ).
+ * Toàn bộ trạng thái được đẩy lên ngoài, nối vào ViewModel hiện có của bạn.
+ */
+@Composable
+fun KittyHomeScreen(
+    background: Painter,
+    logo: Painter?,
+    state: KittyHomeState,
+    selectedTab: KittyTab,
+    onTabSelected: (KittyTab) -> Unit,
+    onAccountTypeChange: (String) -> Unit,
+    onUsernameChange: (String) -> Unit,
+    onInstanceSelect: (KittyInstance) -> Unit,
+    onOpenFolder: (KittyFolder) -> Unit,
+    onPlay: () -> Unit,
+    onCancel: () -> Unit,
+    onCopyIp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val rootSize = DpSize(maxWidth, maxHeight)
+
+        Image(
+            painter = background,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Lớp tối nhẹ phía trái để chữ tiêu đề luôn đọc được trên mọi ảnh nền
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Black.copy(alpha = 0.40f), Color.Transparent)
+                    )
+                )
+        )
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+        ) {
+            TopBar(logo, state)
+
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(bottom = 84.dp), // chừa chỗ cho thanh điều hướng nổi
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                Hero(
+                    state = state,
+                    onCopyIp = onCopyIp,
+                    background = background,
+                    rootSize = rootSize,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                )
+                Column(
+                    Modifier
+                        .width(340.dp)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    PlayCard(
+                        state = state,
+                        background = background,
+                        rootSize = rootSize,
+                        onAccountTypeChange = onAccountTypeChange,
+                        onUsernameChange = onUsernameChange,
+                        onInstanceSelect = onInstanceSelect,
+                        onOpenFolder = onOpenFolder,
+                        onPlay = onPlay,
+                        onCancel = onCancel,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+            }
+        }
+
+        BottomNav(
+            selected = selectedTab,
+            onSelect = onTabSelected,
+            background = background,
+            rootSize = rootSize,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(bottom = 12.dp),
+        )
+    }
+}
+
+/* ----------------------------- Thanh trên ----------------------------- */
+
+@Composable
+private fun TopBar(logo: Painter?, state: KittyHomeState) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (logo != null) {
+            Image(
+                painter = logo,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+            )
+        } else {
+            Box(
+                Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(KittyColors.PlayBrush),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("K", color = KittyColors.Ink, fontWeight = FontWeight.Black, fontSize = 16.sp)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text("KittyDy0 Launcher", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Spacer(Modifier.width(8.dp))
+        Text(state.appVersion, color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (state.serverOnline) KittyColors.Online else Color(0xFF8A8A8A))
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(state.serverIp, color = KittyColors.Gold, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/* ----------------------------- Khối giới thiệu bên trái ----------------------------- */
+
+@Composable
+private fun Hero(
+    state: KittyHomeState,
+    onCopyIp: () -> Unit,
+    background: Painter,
+    rootSize: DpSize,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            state.serverTag,
+            color = KittyColors.Gold,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.35f))
+                .border(1.dp, KittyColors.Gold.copy(alpha = 0.4f), CircleShape)
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "KittyDy0\nLauncher",
+            style = TextStyle(
+                brush = KittyColors.TitleBrush,
+                fontSize = 56.sp,
+                lineHeight = 58.sp,
+                fontWeight = FontWeight.Bold,
+                shadow = Shadow(KittyColors.Ember.copy(alpha = 0.45f), blurRadius = 28f),
+            ),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Launcher chính thức của máy chủ Minecraft KittyDy0. " +
+                "Chọn instance, nhập tên và vào game chỉ với một cú chạm.",
+            color = Color.White.copy(alpha = 0.88f),
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            modifier = Modifier.width(300.dp),
+        )
+        Spacer(Modifier.height(14.dp))
+        GlassSurface(
+            background = background,
+            rootSize = rootSize,
+            shape = CircleShape,
+            modifier = Modifier.clickable(onClick = onCopyIp),
+        ) {
+            Row(
+                Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Share, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Sao chép IP: ${state.serverIp}",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        // Bắt buộc theo điều khoản giấy phép của bản gốc: ghi rõ đây là bản không chính thức
+        Text(
+            "Bản sửa đổi không chính thức, dựa trên Zalith Launcher 2",
+            color = Color.White.copy(alpha = 0.6f),
+            fontSize = 11.sp,
+        )
+    }
+}
+
+/* ----------------------------- Thẻ "Vào game" ----------------------------- */
+
+@Composable
+private fun PlayCard(
+    state: KittyHomeState,
+    background: Painter,
+    rootSize: DpSize,
+    onAccountTypeChange: (String) -> Unit,
+    onUsernameChange: (String) -> Unit,
+    onInstanceSelect: (KittyInstance) -> Unit,
+    onOpenFolder: (KittyFolder) -> Unit,
+    onPlay: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    GlassSurface(
+        background = background,
+        rootSize = rootSize,
+        shape = RoundedCornerShape(28.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Vào game", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+
+            FieldLabel("Tài khoản")
+            GlassDropdown(
+                value = state.accountType,
+                options = state.accountTypes,
+                optionText = { it },
+                onSelect = onAccountTypeChange,
+            )
+
+            GlassField {
+                BasicTextField(
+                    value = state.username,
+                    onValueChange = onUsernameChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                    cursorBrush = SolidColor(KittyColors.Gold),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { inner ->
+                        if (state.username.isEmpty()) {
+                            Text("Tên người chơi", color = Color.White.copy(alpha = 0.45f), fontSize = 15.sp)
+                        }
+                        inner()
+                    },
+                )
+            }
+
+            FieldLabel("Instance")
+            GlassDropdown(
+                value = state.selectedInstance?.name ?: "Chưa có instance",
+                suffix = state.selectedInstance?.version,
+                options = state.instances,
+                optionText = { "${it.name}  ${it.version}" },
+                onSelect = onInstanceSelect,
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip("Mở thư mục") { onOpenFolder(KittyFolder.Root) }
+                Chip("mods") { onOpenFolder(KittyFolder.Mods) }
+                Chip("resourcepacks") { onOpenFolder(KittyFolder.ResourcePacks) }
+            }
+
+            Spacer(Modifier.height(2.dp))
+            PlayButton(launching = state.isLaunching, onClick = onPlay)
+            CancelButton(enabled = state.isLaunching, onClick = onCancel)
+
+            ProgressBar(state.progress)
+            Text(state.status, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun FieldLabel(text: String) {
+    Text(text, color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+}
+
+@Composable
+private fun GlassField(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.30f))
+            .border(1.dp, KittyColors.Gold.copy(alpha = 0.45f), CircleShape)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun <T> GlassDropdown(
+    value: String,
+    options: List<T>,
+    optionText: (T) -> String,
+    onSelect: (T) -> Unit,
+    suffix: String? = null,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        GlassField(Modifier.clickable { open = true }) {
+            Text(
+                value,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (suffix != null) {
+                Spacer(Modifier.width(10.dp))
+                Text(suffix, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1)
+            }
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.Filled.ArrowDropDown, null, tint = Color.White.copy(alpha = 0.85f))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(optionText(option)) },
+                    onClick = {
+                        open = false
+                        onSelect(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Chip(text: String, onClick: () -> Unit) {
+    Text(
+        text,
+        color = Color.White,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.10f))
+            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    )
+}
+
+@Composable
+private fun PlayButton(launching: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .clip(CircleShape)
+            .background(KittyColors.PlayBrush, alpha = if (launching) 0.55f else 1f)
+            .clickable(enabled = !launching, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (launching) "ĐANG CHẠY…" else "CHƠI",
+            color = KittyColors.Ink,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+        )
+    }
+}
+
+@Composable
+private fun CancelButton(enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = if (enabled) 0.16f else 0.07f))
+            .border(1.dp, Color.White.copy(alpha = if (enabled) 0.4f else 0.18f), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "Dừng / Hủy",
+            color = Color.White.copy(alpha = if (enabled) 0.95f else 0.45f),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun ProgressBar(progress: Float?) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+    ) {
+        if (progress != null) {
+            Box(
+                Modifier
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(KittyColors.PlayBrush)
+            )
+        }
+    }
+}
+
+/* ----------------------------- Thanh điều hướng nổi ----------------------------- */
+
+@Composable
+private fun BottomNav(
+    selected: KittyTab,
+    onSelect: (KittyTab) -> Unit,
+    background: Painter,
+    rootSize: DpSize,
+    modifier: Modifier = Modifier,
+) {
+    GlassSurface(background = background, rootSize = rootSize, shape = CircleShape, modifier = modifier) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KittyTab.values().forEach { tab ->
+                val active = tab == selected
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .then(if (active) Modifier.background(KittyColors.PlayBrush) else Modifier)
+                        .clickable { onSelect(tab) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        tab.icon,
+                        contentDescription = tab.label,
+                        tint = if (active) KittyColors.Ink else Color.White.copy(alpha = 0.82f),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/* ----------------------------- Bề mặt kính ----------------------------- */
+
+/**
+ * Kính mờ thật: vẽ lại ảnh nền, làm mờ, rồi dịch ngược đúng vị trí của thẻ,
+ * nên phần bên dưới thẻ trông như bị nhòe. Cần Android 12 (API 31) trở lên để có độ mờ;
+ * máy cũ hơn vẫn đẹp nhưng chỉ là kính trong, không mờ.
+ */
+@Composable
+fun GlassSurface(
+    background: Painter,
+    rootSize: DpSize,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(28.dp),
+    blurRadius: Dp = 28.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    var origin by remember { mutableStateOf(IntOffset.Zero) }
+
+    Box(
+        modifier
+            .onGloballyPositioned { origin = it.positionInRoot().round() }
+            .clip(shape)
+    ) {
+        Box(Modifier.matchParentSize()) {
+            Image(
+                painter = background,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .wrapContentSize(align = Alignment.TopStart, unbounded = true)
+                    .offset { IntOffset(-origin.x, -origin.y) }
+                    .size(rootSize.width, rootSize.height)
+                    .blur(blurRadius),
+            )
+        }
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(KittyColors.GlassFill)
+                .border(1.dp, KittyColors.GlassStroke, shape)
+        )
+        content()
+    }
+}
