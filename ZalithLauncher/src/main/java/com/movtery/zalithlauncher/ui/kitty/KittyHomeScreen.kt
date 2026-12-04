@@ -28,16 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -53,11 +43,13 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -71,6 +63,47 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 
+/* ----------------------------- Icon tự vẽ (không cần thư viện material-icons) ----------------------------- */
+
+private fun kittyIcon(name: String, path: String): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = PathParser().parsePathString(path).toNodes(),
+        pathFillType = PathFillType.EvenOdd,
+        fill = SolidColor(Color.Black),
+    ).build()
+
+private object KittyIcons {
+    val Home = kittyIcon("home", "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z")
+    val Instances = kittyIcon("instances", "M3,3h8v8H3z M13,3h8v8h-8z M3,13h8v8H3z M13,13h8v8h-8z")
+    val Account = kittyIcon(
+        "account",
+        "M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4z " +
+            "M12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"
+    )
+    val Download = kittyIcon("download", "M5,20h14v-2H5v2z M19,9h-4V3H9v6H5l7,7 7,-7z")
+    val Logs = kittyIcon("logs", "M6,2h8l6,6v14H6z M8,12h8v2H8z M8,16h8v2H8z")
+    val Console = kittyIcon("console", "M3,4h18v16H3z M5,6v12h14V6z M7,9l4,3 -4,3z M12,15h5v2h-5z")
+    val Settings = kittyIcon(
+        "settings",
+        "M3,6h11v2H3z M18,6h3v2h-3z M14,4h4v6h-4z " +
+            "M3,11h3v2H3z M10,11h11v2H10z M6,9h4v6H6z " +
+            "M3,16h13v2H3z M20,16h1v2h-1z M16,14h4v6h-4z"
+    )
+    val Copy = kittyIcon(
+        "copy",
+        "M16,1H4c-1.1,0 -2,0.9 -2,2v14h2V3h12V1z " +
+            "M19,5H8c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2z " +
+            "M19,21H8V7h11V21z"
+    )
+    val Dropdown = kittyIcon("dropdown", "M7,10l5,5 5,-5z")
+}
+
 /* ----------------------------- Model ----------------------------- */
 
 data class KittyInstance(val name: String, val version: String)
@@ -78,13 +111,13 @@ data class KittyInstance(val name: String, val version: String)
 enum class KittyFolder { Root, Mods, ResourcePacks }
 
 enum class KittyTab(val icon: ImageVector, val label: String) {
-    Home(Icons.Filled.Home, "Trang chủ"),
-    Instances(Icons.Filled.Menu, "Instance"),
-    Account(Icons.Filled.Person, "Tài khoản"),
-    Download(Icons.Filled.Add, "Tải về"),
-    Logs(Icons.Filled.Info, "Nhật ký"),
-    Console(Icons.Filled.List, "Console"),
-    Settings(Icons.Filled.Settings, "Cài đặt"),
+    Home(KittyIcons.Home, "Trang chủ"),
+    Instances(KittyIcons.Instances, "Instance"),
+    Account(KittyIcons.Account, "Tài khoản"),
+    Download(KittyIcons.Download, "Tải về"),
+    Logs(KittyIcons.Logs, "Nhật ký"),
+    Console(KittyIcons.Console, "Console"),
+    Settings(KittyIcons.Settings, "Cài đặt"),
 }
 
 data class KittyHomeState(
@@ -307,7 +340,7 @@ private fun Hero(
                 Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Share, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Icon(KittyIcons.Copy, null, tint = Color.White, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     "Sao chép IP: ${state.serverIp}",
@@ -451,7 +484,7 @@ private fun <T> GlassDropdown(
                 Text(suffix, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1)
             }
             Spacer(Modifier.weight(1f))
-            Icon(Icons.Filled.ArrowDropDown, null, tint = Color.White.copy(alpha = 0.85f))
+            Icon(KittyIcons.Dropdown, null, tint = Color.White.copy(alpha = 0.85f))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
