@@ -13,7 +13,7 @@ object KittyColors {
     val Ink = Color(0xFF1B1405)
     val Online = Color(0xFF3DDC84)
 
-    val TitleBrush = Brush.horizontalGradient(listOf(Gold, Ember, Crimson))
+    val TitleBrush = Brush.horizontalGradient(listOf(Color.White, Color(0xFFFFF1B8), GoldLight))
     val PlayBrush = Brush.verticalGradient(listOf(GoldLight, Gold, GoldDeep))
     val GlassFill = Brush.verticalGradient(
         listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.08f))

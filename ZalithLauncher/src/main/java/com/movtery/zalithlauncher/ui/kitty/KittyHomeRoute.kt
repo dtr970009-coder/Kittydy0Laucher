@@ -44,7 +44,6 @@ fun KittyHomeRoute(
         onAccountTypeChange = { state = state.copy(accountType = it) },
         onUsernameChange = { state = state.copy(username = it) },
         onInstanceSelect = { state = state.copy(selectedInstance = it) },
-        onOpenFolder = { /* mở thư mục game */ },
         onPlay = { state = state.copy(isLaunching = true, status = "Đang chuẩn bị…", progress = 0.1f) },
         onCancel = { state = state.copy(isLaunching = false, status = "Sẵn sàng", progress = null) },
         onCopyIp = { /* chép IP vào clipboard */ },

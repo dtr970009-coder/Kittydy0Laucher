@@ -33,6 +33,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
@@ -108,7 +111,10 @@ private object KittyIcons {
 
 data class KittyInstance(val name: String, val version: String)
 
-enum class KittyFolder { Root, Mods, ResourcePacks }
+data class KittyChip(val label: String, val onClick: () -> Unit)
+
+/** Gốc toạ độ của màn hình Home trong cửa sổ, để lớp kính mờ khớp đúng với ảnh nền. */
+val LocalKittyOrigin = compositionLocalOf { Offset.Zero }
 
 enum class KittyTab(val icon: ImageVector, val label: String) {
     Home(KittyIcons.Home, "Trang chủ"),
@@ -134,6 +140,10 @@ data class KittyHomeState(
     /** null = chưa có tiến trình. 0f..1f = đang tải/chuẩn bị. */
     val progress: Float? = null,
     val status: String = "Sẵn sàng",
+    /** Các nút nhỏ dưới ô instance (Vào server, Quản lý...). */
+    val chips: List<KittyChip> = emptyList(),
+    /** false = tài khoản chỉ hiển thị, bấm vào để mở trang quản lý tài khoản. */
+    val accountEditable: Boolean = true,
 )
 
 /* ----------------------------- Màn hình ----------------------------- */
@@ -153,14 +163,21 @@ fun KittyHomeScreen(
     onAccountTypeChange: (String) -> Unit,
     onUsernameChange: (String) -> Unit,
     onInstanceSelect: (KittyInstance) -> Unit,
-    onOpenFolder: (KittyFolder) -> Unit,
     onPlay: () -> Unit,
     onCancel: () -> Unit,
     onCopyIp: () -> Unit,
     modifier: Modifier = Modifier,
+    onAccountClick: () -> Unit = {},
+    tabs: List<KittyTab> = KittyTab.values().toList(),
 ) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootOrigin = it.positionInRoot() }
+    ) {
         val rootSize = DpSize(maxWidth, maxHeight)
+        CompositionLocalProvider(LocalKittyOrigin provides rootOrigin) {
 
         Image(
             painter = background,
@@ -174,7 +191,7 @@ fun KittyHomeScreen(
                 .fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color.Black.copy(alpha = 0.40f), Color.Transparent)
+                        listOf(Color.Black.copy(alpha = 0.38f), Color.Transparent)
                     )
                 )
         )
@@ -182,7 +199,6 @@ fun KittyHomeScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 24.dp, vertical = 8.dp)
         ) {
             TopBar(logo, state)
@@ -216,7 +232,7 @@ fun KittyHomeScreen(
                         onAccountTypeChange = onAccountTypeChange,
                         onUsernameChange = onUsernameChange,
                         onInstanceSelect = onInstanceSelect,
-                        onOpenFolder = onOpenFolder,
+                        onAccountClick = onAccountClick,
                         onPlay = onPlay,
                         onCancel = onCancel,
                         modifier = Modifier.weight(1f, fill = false),
@@ -227,14 +243,15 @@ fun KittyHomeScreen(
 
         BottomNav(
             selected = selectedTab,
+            tabs = tabs,
             onSelect = onTabSelected,
             background = background,
             rootSize = rootSize,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(bottom = 12.dp),
         )
+        }
     }
 }
 
@@ -317,7 +334,7 @@ private fun Hero(
                 fontSize = 56.sp,
                 lineHeight = 58.sp,
                 fontWeight = FontWeight.Bold,
-                shadow = Shadow(KittyColors.Ember.copy(alpha = 0.45f), blurRadius = 28f),
+                shadow = Shadow(Color.Black.copy(alpha = 0.45f), blurRadius = 24f),
             ),
         )
         Spacer(Modifier.height(10.dp))
@@ -370,7 +387,7 @@ private fun PlayCard(
     onAccountTypeChange: (String) -> Unit,
     onUsernameChange: (String) -> Unit,
     onInstanceSelect: (KittyInstance) -> Unit,
-    onOpenFolder: (KittyFolder) -> Unit,
+    onAccountClick: () -> Unit,
     onPlay: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
@@ -390,6 +407,7 @@ private fun PlayCard(
             Text("Vào game", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 
             FieldLabel("Tài khoản")
+            if (state.accountEditable) {
             GlassDropdown(
                 value = state.accountType,
                 options = state.accountTypes,
@@ -413,6 +431,29 @@ private fun PlayCard(
                     },
                 )
             }
+            } else {
+                GlassField(Modifier.clickable(onClick = onAccountClick)) {
+                    Text(
+                        state.accountType,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                GlassField(Modifier.clickable(onClick = onAccountClick)) {
+                    Text(
+                        state.username.ifEmpty { "Bấm để thêm tài khoản" },
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
 
             FieldLabel("Instance")
             GlassDropdown(
@@ -423,10 +464,10 @@ private fun PlayCard(
                 onSelect = onInstanceSelect,
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("Mở thư mục") { onOpenFolder(KittyFolder.Root) }
-                Chip("mods") { onOpenFolder(KittyFolder.Mods) }
-                Chip("resourcepacks") { onOpenFolder(KittyFolder.ResourcePacks) }
+            if (state.chips.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    state.chips.forEach { chip -> Chip(chip.label, chip.onClick) }
+                }
             }
 
             Spacer(Modifier.height(2.dp))
@@ -584,6 +625,7 @@ private fun ProgressBar(progress: Float?) {
 @Composable
 private fun BottomNav(
     selected: KittyTab,
+    tabs: List<KittyTab>,
     onSelect: (KittyTab) -> Unit,
     background: Painter,
     rootSize: DpSize,
@@ -595,7 +637,7 @@ private fun BottomNav(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KittyTab.values().forEach { tab ->
+            tabs.forEach { tab ->
                 val active = tab == selected
                 Box(
                     Modifier
@@ -634,10 +676,11 @@ fun GlassSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     var origin by remember { mutableStateOf(IntOffset.Zero) }
+    val rootOrigin = LocalKittyOrigin.current
 
     Box(
         modifier
-            .onGloballyPositioned { origin = it.positionInRoot().round() }
+            .onGloballyPositioned { origin = (it.positionInRoot() - rootOrigin).round() }
             .clip(shape)
     ) {
         Box(Modifier.matchParentSize()) {
