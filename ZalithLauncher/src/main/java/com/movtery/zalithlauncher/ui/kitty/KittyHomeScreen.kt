@@ -201,13 +201,21 @@ fun KittyHomeScreen(
                 .fillMaxSize()
                 .padding(horizontal = 24.dp, vertical = 8.dp)
         ) {
-            TopBar(logo, state)
+            TopBar(logo, state) {
+                TabBar(
+                    selected = selectedTab,
+                    tabs = tabs,
+                    onSelect = onTabSelected,
+                    background = background,
+                    rootSize = rootSize,
+                )
+            }
 
             Row(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(bottom = 84.dp), // chừa chỗ cho thanh điều hướng nổi
+                    .padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Hero(
@@ -221,7 +229,7 @@ fun KittyHomeScreen(
                 )
                 Column(
                     Modifier
-                        .width(340.dp)
+                        .width(360.dp)
                         .fillMaxHeight(),
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -241,16 +249,6 @@ fun KittyHomeScreen(
             }
         }
 
-        BottomNav(
-            selected = selectedTab,
-            tabs = tabs,
-            onSelect = onTabSelected,
-            background = background,
-            rootSize = rootSize,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp),
-        )
         }
     }
 }
@@ -258,45 +256,54 @@ fun KittyHomeScreen(
 /* ----------------------------- Thanh trên ----------------------------- */
 
 @Composable
-private fun TopBar(logo: Painter?, state: KittyHomeState) {
-    Row(
+private fun TopBar(logo: Painter?, state: KittyHomeState, center: @Composable () -> Unit) {
+    Box(
         Modifier
             .fillMaxWidth()
-            .height(44.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .height(60.dp)
     ) {
-        if (logo != null) {
-            Image(
-                painter = logo,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-            )
-        } else {
+        Row(
+            Modifier.align(Alignment.CenterStart),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (logo != null) {
+                Image(
+                    painter = logo,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+            } else {
+                Box(
+                    Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(KittyColors.PlayBrush),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("K", color = KittyColors.Ink, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Text("KittyDy0", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+
+        Box(Modifier.align(Alignment.Center)) { center() }
+
+        Row(
+            Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
                 Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(KittyColors.PlayBrush),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("K", color = KittyColors.Ink, fontWeight = FontWeight.Black, fontSize = 16.sp)
-            }
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (state.serverOnline) KittyColors.Online else Color(0xFF8A8A8A))
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(state.serverIp, color = KittyColors.Gold, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
-        Spacer(Modifier.width(10.dp))
-        Text("KittyDy0 Launcher", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-        Spacer(Modifier.width(8.dp))
-        Text(state.appVersion, color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
-        Spacer(Modifier.weight(1f))
-        Box(
-            Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(if (state.serverOnline) KittyColors.Online else Color(0xFF8A8A8A))
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(state.serverIp, color = KittyColors.Gold, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -331,8 +338,8 @@ private fun Hero(
             "KittyDy0\nLauncher",
             style = TextStyle(
                 brush = KittyColors.TitleBrush,
-                fontSize = 56.sp,
-                lineHeight = 58.sp,
+                fontSize = 44.sp,
+                lineHeight = 46.sp,
                 fontWeight = FontWeight.Bold,
                 shadow = Shadow(Color.Black.copy(alpha = 0.45f), blurRadius = 24f),
             ),
@@ -344,9 +351,9 @@ private fun Hero(
             color = Color.White.copy(alpha = 0.88f),
             fontSize = 13.sp,
             lineHeight = 19.sp,
-            modifier = Modifier.width(300.dp),
+            modifier = Modifier.width(320.dp),
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         GlassSurface(
             background = background,
             rootSize = rootSize,
@@ -395,67 +402,69 @@ private fun PlayCard(
     GlassSurface(
         background = background,
         rootSize = rootSize,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(24.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(18.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Vào game", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-
-            FieldLabel("Tài khoản")
-            if (state.accountEditable) {
-            GlassDropdown(
-                value = state.accountType,
-                options = state.accountTypes,
-                optionText = { it },
-                onSelect = onAccountTypeChange,
-            )
-
-            GlassField {
-                BasicTextField(
-                    value = state.username,
-                    onValueChange = onUsernameChange,
-                    singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                    cursorBrush = SolidColor(KittyColors.Gold),
-                    modifier = Modifier.weight(1f),
-                    decorationBox = { inner ->
-                        if (state.username.isEmpty()) {
-                            Text("Tên người chơi", color = Color.White.copy(alpha = 0.45f), fontSize = 15.sp)
-                        }
-                        inner()
-                    },
-                )
-            }
-            } else {
-                GlassField(Modifier.clickable(onClick = onAccountClick)) {
-                    Text(
-                        state.accountType,
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f),
-                    )
+            // Hàng 1: loại tài khoản + tên người chơi
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.accountEditable) {
+                    Box(Modifier.weight(1f)) {
+                        GlassDropdown(
+                            value = state.accountType,
+                            options = state.accountTypes,
+                            optionText = { it },
+                            onSelect = onAccountTypeChange,
+                        )
+                    }
+                    GlassField(Modifier.weight(1.2f)) {
+                        BasicTextField(
+                            value = state.username,
+                            onValueChange = onUsernameChange,
+                            singleLine = true,
+                            textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                            cursorBrush = SolidColor(KittyColors.Gold),
+                            modifier = Modifier.weight(1f),
+                            decorationBox = { inner ->
+                                if (state.username.isEmpty()) {
+                                    Text("Tên người chơi", color = Color.White.copy(alpha = 0.45f), fontSize = 14.sp)
+                                }
+                                inner()
+                            },
+                        )
+                    }
+                } else {
+                    GlassField(Modifier.weight(1f).clickable(onClick = onAccountClick)) {
+                        Text(
+                            state.accountType,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    GlassField(Modifier.weight(1.2f).clickable(onClick = onAccountClick)) {
+                        Text(
+                            state.username.ifEmpty { "Thêm tài khoản" },
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
-                GlassField(Modifier.clickable(onClick = onAccountClick)) {
-                    Text(
-                        state.username.ifEmpty { "Bấm để thêm tài khoản" },
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
             }
 
-            FieldLabel("Instance")
+            // Hàng 2: instance
             GlassDropdown(
                 value = state.selectedInstance?.name ?: "Chưa có instance",
                 suffix = state.selectedInstance?.version,
@@ -470,12 +479,25 @@ private fun PlayCard(
                 }
             }
 
-            Spacer(Modifier.height(2.dp))
-            PlayButton(launching = state.isLaunching, onClick = onPlay)
-            CancelButton(enabled = state.isLaunching, onClick = onCancel)
+            // Hàng 3: CHƠI + Dừng cùng một hàng
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlayButton(
+                    launching = state.isLaunching,
+                    onClick = onPlay,
+                    modifier = Modifier.weight(2.3f),
+                )
+                CancelButton(
+                    enabled = state.isLaunching,
+                    onClick = onCancel,
+                    modifier = Modifier.weight(1f),
+                )
+            }
 
             ProgressBar(state.progress)
-            Text(state.status, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            Text(state.status, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
         }
     }
 }
@@ -490,11 +512,11 @@ private fun GlassField(modifier: Modifier = Modifier, content: @Composable andro
     Row(
         modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(40.dp)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.30f))
             .border(1.dp, KittyColors.Gold.copy(alpha = 0.45f), CircleShape)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -558,11 +580,10 @@ private fun Chip(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlayButton(launching: Boolean, onClick: () -> Unit) {
+private fun PlayButton(launching: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        Modifier
-            .fillMaxWidth()
-            .height(50.dp)
+        modifier
+            .height(46.dp)
             .clip(CircleShape)
             .background(KittyColors.PlayBrush, alpha = if (launching) 0.55f else 1f)
             .clickable(enabled = !launching, onClick = onClick),
@@ -571,19 +592,19 @@ private fun PlayButton(launching: Boolean, onClick: () -> Unit) {
         Text(
             if (launching) "ĐANG CHẠY…" else "CHƠI",
             color = KittyColors.Ink,
-            fontSize = 17.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp,
+            maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun CancelButton(enabled: Boolean, onClick: () -> Unit) {
+private fun CancelButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        Modifier
-            .fillMaxWidth()
-            .height(42.dp)
+        modifier
+            .height(46.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = if (enabled) 0.16f else 0.07f))
             .border(1.dp, Color.White.copy(alpha = if (enabled) 0.4f else 0.18f), CircleShape)
@@ -591,10 +612,11 @@ private fun CancelButton(enabled: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            "Dừng / Hủy",
-            color = Color.White.copy(alpha = if (enabled) 0.95f else 0.45f),
+            "Dừng",
+            color = Color.White.copy(alpha = if (enabled) 0.95f else 0.5f),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
         )
     }
 }
@@ -620,10 +642,10 @@ private fun ProgressBar(progress: Float?) {
     }
 }
 
-/* ----------------------------- Thanh điều hướng nổi ----------------------------- */
+/* ----------------------------- Thanh tab (nằm giữa thanh trên) ----------------------------- */
 
 @Composable
-private fun BottomNav(
+private fun TabBar(
     selected: KittyTab,
     tabs: List<KittyTab>,
     onSelect: (KittyTab) -> Unit,
