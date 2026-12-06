@@ -175,7 +175,8 @@ fun MainScreen(
             modifier = Modifier
                 .fillMaxSize()
         ) {
-            TopBar(
+            // KittyDy0: màn hình chính tự có thanh riêng nên ẩn thanh cũ của Zalith ở đây
+            if (!inLauncherScreen) TopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(40.dp),
