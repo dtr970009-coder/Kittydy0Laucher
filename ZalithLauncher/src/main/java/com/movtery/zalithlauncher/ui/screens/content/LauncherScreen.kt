@@ -19,6 +19,10 @@
 package com.movtery.zalithlauncher.ui.screens.content
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.Painter
@@ -39,6 +43,8 @@ import com.movtery.zalithlauncher.ui.kitty.KittyChip
 import com.movtery.zalithlauncher.ui.kitty.KittyHomeScreen
 import com.movtery.zalithlauncher.ui.kitty.KittyHomeState
 import com.movtery.zalithlauncher.ui.kitty.KittyInstance
+import com.movtery.zalithlauncher.ui.kitty.KittyNewsRepository
+import com.movtery.zalithlauncher.ui.kitty.KittyNewsState
 import com.movtery.zalithlauncher.ui.kitty.KittyTab
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
@@ -70,12 +76,14 @@ fun LauncherScreen(
             backStackViewModel = backStackViewModel,
             onLaunchGame = onLaunchGame,
             onQuickPlayServer = onQuickPlayServer,
+            onOpenLink = onOpenLink,
         )
     }
 }
 
 private val KittyTabs = listOf(
     KittyTab.Home,
+    KittyTab.News,
     KittyTab.Instances,
     KittyTab.Account,
     KittyTab.Download,
@@ -87,6 +95,7 @@ private fun KittyLauncherContent(
     backStackViewModel: ScreenBackStackViewModel,
     onLaunchGame: (Version?) -> Unit,
     onQuickPlayServer: (Version?, String) -> Unit,
+    onOpenLink: (String) -> Unit,
 ) {
     val account by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
     val currentVersion by VersionsManager.currentVersion.collectAsStateWithLifecycle()
@@ -99,6 +108,19 @@ private fun KittyLauncherContent(
     val rawProgress by progressFlow.collectAsStateWithLifecycle()
 
     val clipboard = LocalClipboardManager.current
+
+    // Tab đang chọn và tin tức lấy từ web
+    var selectedTab by remember { mutableStateOf(KittyTab.Home) }
+    var newsState by remember {
+        mutableStateOf<KittyNewsState>(
+            KittyNewsRepository.cached()?.let { KittyNewsState.Success(it) } ?: KittyNewsState.Loading
+        )
+    }
+    var newsRefresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(newsRefresh) {
+        if (newsRefresh > 0) newsState = KittyNewsState.Loading
+        newsState = KittyNewsRepository.load(force = newsRefresh > 0)
+    }
     val background: Painter = remember { KittyBackgroundPainter() }
 
     val toAccountManage: () -> Unit = {
@@ -146,10 +168,11 @@ private fun KittyLauncherContent(
         background = background,
         logo = painterResource(R.drawable.kitty_logo),
         state = state,
-        selectedTab = KittyTab.Home,
+        selectedTab = selectedTab,
         tabs = KittyTabs,
         onTabSelected = { tab ->
             when (tab) {
+                KittyTab.Home, KittyTab.News -> selectedTab = tab
                 KittyTab.Instances -> toVersionManage()
                 KittyTab.Account -> toAccountManage()
                 KittyTab.Download -> backStackViewModel.navigateToDownload()
@@ -170,5 +193,8 @@ private fun KittyLauncherContent(
         onPlay = { onLaunchGame(null) },
         onCancel = { tasks.forEach { TaskSystem.cancelTask(it.id) } },
         onCopyIp = { clipboard.setText(AnnotatedString(KITTY_SERVER_IP)) },
+        news = newsState,
+        onRefreshNews = { newsRefresh++ },
+        onOpenNews = { item -> item.url?.let(onOpenLink) },
     )
 }

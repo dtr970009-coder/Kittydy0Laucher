@@ -83,6 +83,7 @@ private fun kittyIcon(name: String, path: String): ImageVector =
 
 private object KittyIcons {
     val Home = kittyIcon("home", "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z")
+    val News = kittyIcon("news", "M4,4h16v16H4z M6,6v12h12V6z M8,8h8v2H8z M8,12h8v2H8z M8,16h5v2H8z")
     val Instances = kittyIcon("instances", "M3,3h8v8H3z M13,3h8v8h-8z M3,13h8v8H3z M13,13h8v8h-8z")
     val Account = kittyIcon(
         "account",
@@ -118,6 +119,7 @@ val LocalKittyOrigin = compositionLocalOf { Offset.Zero }
 
 enum class KittyTab(val icon: ImageVector, val label: String) {
     Home(KittyIcons.Home, "Trang chủ"),
+    News(KittyIcons.News, "Tin tức"),
     Instances(KittyIcons.Instances, "Instance"),
     Account(KittyIcons.Account, "Tài khoản"),
     Download(KittyIcons.Download, "Tải về"),
@@ -169,6 +171,9 @@ fun KittyHomeScreen(
     modifier: Modifier = Modifier,
     onAccountClick: () -> Unit = {},
     tabs: List<KittyTab> = KittyTab.values().toList(),
+    news: KittyNewsState = KittyNewsState.Loading,
+    onRefreshNews: () -> Unit = {},
+    onOpenNews: (KittyNewsItem) -> Unit = {},
 ) {
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
     BoxWithConstraints(
@@ -211,7 +216,19 @@ fun KittyHomeScreen(
                 )
             }
 
-            Row(
+            if (selectedTab == KittyTab.News) {
+                KittyNewsPanel(
+                    state = news,
+                    background = background,
+                    rootSize = rootSize,
+                    onRefresh = onRefreshNews,
+                    onOpen = onOpenNews,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                )
+            } else Row(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
