@@ -80,7 +80,7 @@ fun KittyNewsPanel(
                             state.message,
                             color = Color.White.copy(alpha = 0.7f),
                             fontSize = 12.sp,
-                            maxLines = 2,
+                            maxLines = 4,
                             overflow = TextOverflow.Ellipsis,
                         )
                         NewsChip("Thử lại", onRefresh)
@@ -89,8 +89,23 @@ fun KittyNewsPanel(
                         if (state.items.isEmpty()) {
                             CenterText("Chưa có tin tức nào")
                         } else {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(state.items) { item -> NewsCard(item, onOpen) }
+                            Column {
+                                LazyColumn(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    items(state.items) { item -> NewsCard(item, onOpen) }
+                                }
+                                if (state.notes.isNotEmpty()) {
+                                    Text(
+                                        "Một số nguồn chưa tải được: " + state.notes.joinToString("; "),
+                                        color = Color.White.copy(alpha = 0.55f),
+                                        fontSize = 10.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(top = 6.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -124,6 +139,19 @@ private fun NewsCard(item: KittyNewsItem, onOpen: (KittyNewsItem) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (item.tag.isNotEmpty()) {
+                Text(
+                    item.tag,
+                    color = KittyColors.Ink,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .clip(CircleShape)
+                        .background(KittyColors.PlayBrush)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
             Text(
                 item.title,
                 color = Color.White,
@@ -148,7 +176,7 @@ private fun NewsCard(item: KittyNewsItem, onOpen: (KittyNewsItem) -> Unit) {
                 color = Color.White.copy(alpha = 0.85f),
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
-                maxLines = 3,
+                maxLines = 6,
                 overflow = TextOverflow.Ellipsis,
             )
         }
