@@ -21,13 +21,12 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Thư mục chứa events.json, event.txt, capnhat.txt.
- * Mặc định đọc thẳng từ GitHub (repo phải để PUBLIC). Nếu repo để private hoặc bạn có API riêng,
- * đổi dòng này sang địa chỉ công khai của server, ví dụ "https://ten-dich-vu.onrender.com".
+ * API công khai của website KittyDy0. Không đọc raw GitHub vì repository backend là PRIVATE;
+ * launcher không nên cần token GitHub để xem sự kiện công khai.
  */
-const val KITTY_API_BASE = "https://raw.githubusercontent.com/dtr970009-coder/kittydy0API/main"
+const val KITTY_API_BASE = "https://kittydy0.online/api"
 
-/** File tin tự do đặt trên web (tuỳ chọn, thiếu cũng không báo lỗi). */
+/** Nguồn tin bổ sung (tuỳ chọn, API không tồn tại cũng không làm hỏng mục Sự kiện). */
 const val KITTY_NEWS_URL = "https://kittydy0.online/news.json"
 
 data class KittyNewsItem(
@@ -54,9 +53,9 @@ private class NewsSource(
 private class Fetched(val source: NewsSource, val items: List<KittyNewsItem>?, val error: String?)
 
 private val SOURCES = listOf(
-    NewsSource("events.json", "$KITTY_API_BASE/events.json") { KittyNewsParsers.eventsJson(it) },
-    NewsSource("event.txt", "$KITTY_API_BASE/event.txt") { KittyNewsParsers.blocks(it, "Sự kiện") },
-    NewsSource("capnhat.txt", "$KITTY_API_BASE/capnhat.txt") { KittyNewsParsers.updates(it) },
+    // Hai endpoint này trả JSON đã được website tổng hợp từ SQLite + events.json/event.txt/capnhat.txt.
+    NewsSource("API sự kiện", "$KITTY_API_BASE/events") { KittyNewsParsers.eventsJson(it) },
+    NewsSource("API cập nhật", "$KITTY_API_BASE/updates") { KittyNewsParsers.updatesJson(it) },
     NewsSource("news.json", KITTY_NEWS_URL, optional = true) { KittyNewsParsers.newsJson(it) },
 )
 
@@ -115,6 +114,8 @@ object KittyNewsRepository {
             readTimeout = 10_000
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "KittyDy0Launcher/1.0")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Cache-Control", "no-cache")
         }
         try {
             val code = conn.responseCode
@@ -132,11 +133,12 @@ internal object KittyNewsParsers {
     // ---------- tiện ích JSON ----------
 
     private val TITLE = arrayOf("title", "name", "ten", "tieude", "tensukien", "eventname", "event")
-    private val DESC = arrayOf("description", "desc", "content", "noidung", "mota", "detail", "details", "body", "message")
+    private val SUMMARY = arrayOf("summary", "description", "desc", "mota", "noidung")
+    private val DETAILS = arrayOf("details", "detail", "content", "body", "message")
     private val START = arrayOf("start", "starttime", "startdate", "startat", "begin", "batdau", "thoigianbatdau", "from")
     private val END = arrayOf("end", "endtime", "enddate", "endat", "finish", "ketthuc", "thoigianketthuc", "to", "until")
     private val REWARD = arrayOf("reward", "rewards", "phanthuong", "prize", "prizes", "gift", "gifts", "qua")
-    private val PREFERRED_LISTS = arrayOf("events", "event", "data", "items", "list", "results", "sukien", "news")
+    private val PREFERRED_LISTS = arrayOf("events", "updates", "event", "data", "items", "list", "results", "sukien", "news")
 
     private fun norm(k: String) = k.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 
@@ -236,7 +238,10 @@ internal object KittyNewsParsers {
             val rank = when (status) { "Đang diễn ra" -> 0; "Sắp diễn ra" -> 1; "Sự kiện" -> 2; else -> 3 }
 
             val lines = ArrayList<String>()
-            text(o.pick(DESC)).trim().takeIf { it.isNotEmpty() }?.let { lines += it }
+            text(o.pick(SUMMARY)).trim().takeIf { it.isNotEmpty() }?.let { lines += it }
+            text(o.pick(DETAILS)).trim().takeIf { it.isNotEmpty() }?.let { details ->
+                if (details !in lines) lines += details
+            }
             if (startAny != null) lines += "Bắt đầu: ${start?.let { fmt(it) } ?: text(startAny)}"
             if (endAny != null) lines += "Kết thúc: ${end?.let { fmt(it) } ?: text(endAny)}"
             if (reward.isNotEmpty()) lines += "Phần thưởng: $reward"
@@ -290,7 +295,25 @@ internal object KittyNewsParsers {
         return out.take(30)
     }
 
-    /** capnhat.txt: dùng cú pháp { + - # } nếu có, không thì tách theo đoạn trống. */
+    /** Đọc envelope {"ok":true,"updates":[...]} từ API website, không cần truy cập tệp riêng tư. */
+    fun updatesJson(raw: String): List<KittyNewsItem> {
+        val root = JSONTokener(raw.trim().removePrefix("\uFEFF")).nextValue()
+        return collectObjects(root).mapNotNull { o ->
+            val title = text(o.pick(TITLE)).trim()
+            if (title.isEmpty()) return@mapNotNull null
+            val content = text(o.pick(DETAILS)).trim().ifEmpty { text(o.pick(SUMMARY)).trim() }
+            val created = millis(o.pick(arrayOf("created", "date", "timestamp")))
+            KittyNewsItem(
+                title = title,
+                date = created?.let { fmt(it, withTime = false) } ?: "",
+                summary = content,
+                url = text(o.pick(arrayOf("url", "link"))).trim().takeIf { it.startsWith("http") },
+                tag = "Cập nhật",
+            )
+        }.take(30)
+    }
+
+    /** capnhat.txt legacy parser: dùng cú pháp { + - # } nếu có, không thì tách theo đoạn trống. */
     fun updates(raw: String): List<KittyNewsItem> {
         val text = raw.replace("\r\n", "\n").removePrefix("\uFEFF")
         if (Regex("\\{[^{}]*\\+").containsMatchIn(text)) return blocks(text, "Cập nhật")
